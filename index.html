@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>IVECO Spare Parts - Zaya</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <script>
+    function togglePagesBox() {
+      document.getElementById("pagesBox").classList.toggle("hidden");
+    }
+
+    function toggleProfile() {
+      document.getElementById("profile-dropdown").classList.toggle("hidden");
+    }
+
+    function logout() {
+      alert('You have been logged out.');
+      window.location.href = "zayalogin.php";
+    }
+
+    function loadContent(page) {
+      const content = document.getElementById('main-content');
+      if (page === 'history') {
+        displayStockHistory(content);
+      } else {
+        let pageFile = `${page}.html`;
+        fetch(pageFile)
+          .then(response => {
+            if (!response.ok) throw new Error(`Failed to load ${pageFile}: ${response.statusText}`);
+            return response.text();
+          })
+          .then(html => {
+            content.innerHTML = html;
+            if (page === 'stock') setupStockForm();
+          })
+          .catch(error => {
+            content.innerHTML = `<div class="text-red-500 font-bold">Failed to load page. Error: ${error.message}</div>`;
+          });
+      }
+    }
+
+    function displayStockHistory(content) {
+      const stockHistory = JSON.parse(localStorage.getItem('stockHistory')) || [];
+      if (stockHistory.length === 0) {
+        content.innerHTML = `<p class="text-center text-gray-500">No stock records found.</p>`;
+        return;
+      }
+      const groupedByDate = stockHistory.reduce((acc, item) => {
+        const date = new Date(item.datetime).toLocaleDateString();
+        if (!acc[date]) acc[date] = [];
+        acc[date].push(item);
+        return acc;
+      }, {});
+      let historyHtml = '';
+      for (const date in groupedByDate) {
+        historyHtml += `
+          <div class="mb-6">
+            <h3 class="text-xl font-semibold text-gray-800 mb-4">${date}</h3>
+            <table class="min-w-full text-sm text-gray-700">
+              <thead>
+                <tr>
+                  <th class="px-4 py-2 border-b">Part Name</th>
+                  <th class="px-4 py-2 border-b">Part Number</th>
+                  <th class="px-4 py-2 border-b">Quantity</th>
+                  <th class="px-4 py-2 border-b">Price</th>
+                  <th class="px-4 py-2 border-b">Shelf</th>
+                  <th class="px-4 py-2 border-b">Image</th>
+                </tr>
+              </thead>
+              <tbody>`;
+        groupedByDate[date].forEach(item => {
+          historyHtml += `
+            <tr>
+              <td class="px-4 py-2 border-b">${item.partName}</td>
+              <td class="px-4 py-2 border-b">${item.partNumber}</td>
+              <td class="px-4 py-2 border-b">${item.quantity}</td>
+              <td class="px-4 py-2 border-b">${item.price} Birr</td>
+              <td class="px-4 py-2 border-b">${item.shelfNumber}</td>
+              <td class="px-4 py-2 border-b">
+                ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.partName}" class="w-16 h-16 object-cover rounded-lg">` : 'No image'}
+              </td>
+            </tr>`;
+        });
+        historyHtml += `</tbody></table></div>`;
+      }
+      content.innerHTML = historyHtml;
+    }
+
+    function setupStockForm() {
+      const form = document.querySelector('form');
+      if (form) {
+        form.onsubmit = function(event) {
+          event.preventDefault();
+          const partName = document.getElementById('partName').value;
+          const partNumber = document.getElementById('partNumber').value;
+          const quantity = parseInt(document.getElementById('quantity').value);
+          const price = parseFloat(document.getElementById('price').value);
+          const shelfNumber = document.getElementById('shelf').value;
+          const imageFile = document.getElementById('image').files[0];
+          if (!partName || !partNumber || isNaN(quantity) || isNaN(price)) {
+            alert("Please fill all fields correctly.");
+            return;
+          }
+          const reader = new FileReader();
+          reader.onloadend = function () {
+            saveToLocalStorage(reader.result);
+            alert("Part registered successfully!");
+            loadContent('history');
+          };
+          if (imageFile) {
+            reader.readAsDataURL(imageFile);
+          } else {
+            saveToLocalStorage('');
+            alert("Part registered successfully!");
+            loadContent('history');
+          }
+          function saveToLocalStorage(imageUrl) {
+            const stockHistory = JSON.parse(localStorage.getItem('stockHistory')) || [];
+            stockHistory.push({
+              partName,
+              partNumber,
+              quantity,
+              price,
+              shelfNumber,
+              imageUrl,
+              datetime: new Date().toISOString()
+            });
+            localStorage.setItem('stockHistory', JSON.stringify(stockHistory));
+          }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="bg-gray-100">
+
+<!-- Top Navigation -->
+<nav class="bg-gray-700 text-white px-6 py-4 flex justify-between items-center shadow-md fixed top-0 left-0 w-full z-50">
+  <div class="text-xl font-bold">Zaya Spare Parts</div>
+  <div class="flex items-center gap-6 relative">
+    
+    
+
+    <!-- Profile Dropdown -->
+    <div class="relative">
+      <div onclick="toggleProfile()" class="flex items-center gap-2 cursor-pointer hover:opacity-80">
+        <img src="https://lh3.googleusercontent.com/a/default-user=s64" alt="User Icon" class="w-10 h-10 rounded-full bg-gray-300 shadow" />
+      </div>
+      <div id="profile-dropdown" class="hidden absolute top-14 right-0 bg-white rounded-xl shadow-xl w-72 p-4 text-gray-800 z-50">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-12 h-12 rounded-full bg-purple-600 text-white flex items-center justify-center text-lg font-semibold">A</div>
+          <div>
+            <h3 class="text-sm font-semibold">Amir Abdulaziz</h3>
+            <p class="text-xs text-gray-500">kkidkhalifa@gmail.com</p>
+          </div>
+        </div>
+        <a href="setting.php" class="block text-blue-600 text-sm mb-2 hover:underline">Add Account</a>
+        <a href="setting.php" class="block text-blue-600 text-sm mb-2 hover:underline">Remove Account</a>
+        <hr class="my-2" />
+        <div class="space-y-2 text-sm">
+          <div class="cursor-pointer hover:bg-gray-100 p-2 rounded">🔐 Google Account</div>
+          <div onclick="logout()" class="cursor-pointer hover:bg-gray-100 p-2 rounded">🚪 Sign out</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Logout Button -->
+    <a href="zaya login.html" class="bg-white text-gray-700 px-4 py-2 rounded hover:bg-gray-200 font-semibold">Logout</a>
+  </div>
+</nav>
+
+<!-- Sidebar + Main Content -->
+<div class="flex pt-20">
+
+  <!-- Sidebar -->
+  <aside class="bg-gray-800 text-white w-64 min-h-screen p-6 overflow-y-auto">
+    <h2 class="text-2xl font-bold mb-10">ZayaIveco</h2>
+    <ul class="space-y-6 text-base">
+
+      <!-- Dynamic Load Section -->
+      <li><a href="stock.html" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">➕Add Sold Products</a></li>
+      <li><a href="history.html" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">📜 Sold Products</a></li>
+      <hr class="my-4 border-t border-white-600" />
+      <li><button onclick="loadContent('purchases')" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">🛒 Purchases</button></li>
+      <li><a href="sales.html" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">💰 Sales </a></li>
+      <li><a href="credit.html" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">💳 Credit </a></li>
+      <li><button onclick="loadContent('expense')" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">💸 Expense</button></li>
+      <li><a href="profit.html" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">💰 Profit</a></li>
+
+      <hr class="my-4 border-t border-white-600" />
+
+      <!-- Direct Page Navigation -->
+      <li><a href="shelf.html" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">🗄️ Shelf</a></li>
+      <li><a href="registershelf.html" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">➕ Add Shelf</a></li>
+
+      <hr class="my-4 border-t border-white-600" />
+      <li><a href="customers.html" class="block w-full text-left py-2 px-4 hover:bg-gray-700 rounded">customers</a></li>
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-8">
+    <div id="main-content" class="flex justify-center items-center flex-col">
+      <img src="images/yell.jpg" alt="IVECO Spare Parts" class="rounded-xl shadow-lg max-w-4xl w-full">
+    </div>
+  </main>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Registered by Scan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+  <style>
+    #qr-modal-bg { background: rgba(0,0,0,0.6); z-index: 50; }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center mt-12">
+  <div class="w-full max-w-3xl bg-white p-8 rounded-xl shadow-lg">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-2xl font-bold text-center">Products Registered by Scan</h2>
+      <button id="toggleBtn" class="bg-blue-500 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+        Show Not Registered
+      </button>
+    </div>
+    <div id="scanList"></div>
+    <a href="shelf.html" class="block text-center text-gray-500 mt-6 underline">Back to Shelf</a>
+  </div>
+
+  <!-- QR Modal -->
+  <div id="qr-modal-bg" class="fixed inset-0 hidden flex items-center justify-center">
+    <div class="bg-white rounded-xl p-6 shadow-xl flex flex-col items-center relative w-full max-w-xs">
+      <button onclick="closeQrModal()" class="absolute top-2 right-2 text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+      <h3 class="mb-3 text-lg font-bold text-center">Scan QR Code for<br><span id="qrProdName" class="text-blue-600"></span></h3>
+      <div id="qr-reader" style="width: 250px"></div>
+      <div id="qr-msg" class="mt-2 text-center text-sm text-red-600"></div>
+    </div>
+  </div>
+
+  <!-- Registration Form Modal -->
+  <div id="register-modal-bg" class="fixed inset-0 hidden flex items-center justify-center" style="background:rgba(0,0,0,0.6);z-index:60">
+    <div class="bg-white rounded-xl p-6 shadow-xl w-full max-w-md">
+      <h3 class="mb-3 text-lg font-bold text-center">Register Product Info</h3>
+      <form id="registerForm" class="space-y-3">
+        <input type="hidden" id="regPartNumber">
+        <div>
+          <label class="block text-sm font-semibold">Part Name</label>
+          <input type="text" id="regPartName" class="w-full border rounded p-2" required>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold">Part Number</label>
+          <input type="text" id="regPartNumberDisplay" class="w-full border rounded p-2 bg-gray-100" readonly>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold">Cost</label>
+          <input type="number" id="regCost" class="w-full border rounded p-2" required>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold">Selling Price</label>
+          <input type="number" id="regSellingPrice" class="w-full border rounded p-2" required>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold">Availability</label>
+          <input type="number" id="regAvailability" class="w-full border rounded p-2" required>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold">Stock Status</label>
+          <input type="text" id="regStockStatus" class="w-full border rounded p-2">
+        </div>
+        <div class="flex gap-2 justify-end">
+          <button type="button" onclick="closeRegisterModal()" class="bg-gray-400 hover:bg-gray-500 text-white px-4 py-2 rounded">Cancel</button>
+          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let showingRegistered = true;
+    let qrScanner = null;
+    let qrTargetPartNumber = null;
+    let productDraft = null; // Holds product info from row for pre-filling
+
+    function renderList() {
+      const shelves = JSON.parse(localStorage.getItem('shelves')) || [];
+      let products, title;
+      if (showingRegistered) {
+        products = shelves.filter(item => item.registeredByScan);
+        title = "Products Registered by Scan";
+      } else {
+        products = shelves.filter(item => !item.registeredByScan);
+        title = "Products Not Registered by Scan";
+      }
+      document.querySelector('h2').textContent = title;
+      const div = document.getElementById('scanList');
+      if (products.length === 0) {
+        div.innerHTML = `<p class='text-center text-gray-500'>No products ${showingRegistered ? "registered by scan" : "not registered by scan"}.</p>`;
+        return;
+      }
+      div.innerHTML = `<table class="min-w-full border">
+        <thead><tr class="bg-blue-500 text-white">
+          <th class="py-2 px-4">Part Name</th>
+          <th class="py-2 px-4">Part Number</th>
+          <th class="py-2 px-4">Cost</th>
+          <th class="py-2 px-4">Selling Price</th>
+          <th class="py-2 px-4">Availability</th>
+          <th class="py-2 px-4">Stock Status</th>
+          ${showingRegistered ? "" : "<th class='py-2 px-4'>Action</th>"}
+        </tr></thead>
+        <tbody>
+        ${products.map((item) => `
+          <tr>
+            <td class="py-2 px-4">${item.partName}</td>
+            <td class="py-2 px-4">${item.partNumber}</td>
+            <td class="py-2 px-4">${item.cost}</td>
+            <td class="py-2 px-4">${item.sellingPrice}</td>
+            <td class="py-2 px-4">${item.availability}</td>
+            <td class="py-2 px-4">${item.stockStatus}</td>
+            ${
+              showingRegistered
+              ? ""
+              : `<td class="py-2 px-4">
+                  <button class="bg-green-500 hover:bg-green-700 text-white px-3 py-1 rounded"
+                    onclick="openQrModalForProduct('${item.partNumber}','${encodeURIComponent(item.partName)}')">
+                    Add  Scan
+                  </button>
+                </td>`
+            }
+          </tr>
+        `).join('')}
+        </tbody>
+      </table>`;
+    }
+
+    // QR Modal logic
+    function openQrModalForProduct(partNumber, partNameEnc) {
+      qrTargetPartNumber = partNumber;
+      productDraft = getProductDraft(partNumber);
+      document.getElementById('qrProdName').textContent = decodeURIComponent(partNameEnc);
+      document.getElementById('qr-msg').textContent = '';
+      document.getElementById('qr-modal-bg').classList.remove('hidden');
+      // Start scanner
+      if (qrScanner) {
+        qrScanner.stop().then(() => startQrScanner());
+      } else {
+        startQrScanner();
+      }
+    }
+
+    function startQrScanner() {
+      qrScanner = new Html5Qrcode("qr-reader");
+      qrScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 200 },
+        onScanSuccess,
+        () => {}
+      );
+    }
+
+    function closeQrModal() {
+      if (qrScanner) {
+        qrScanner.stop().then(() => {
+          qrScanner.clear();
+          qrScanner = null;
+        });
+      }
+      document.getElementById('qr-modal-bg').classList.add('hidden');
+      document.getElementById('qr-reader').innerHTML = "";
+    }
+
+    // On scan, open registration form (pre-filled)
+    function onScanSuccess(decodedText, decodedResult) {
+      // Accept partNumber as plain text or in JSON
+      let scannedPartNumber = decodedText;
+      try {
+        const obj = JSON.parse(decodedText);
+        scannedPartNumber = obj.partNumber || decodedText;
+      } catch {}
+      if (scannedPartNumber == qrTargetPartNumber) {
+        closeQrModal();
+        openRegisterModal(productDraft);
+      } else {
+        document.getElementById('qr-msg').textContent = "Scanned QR does not match this product!";
+      }
+    }
+
+    // --- Registration Modal ---
+    function openRegisterModal(prefill) {
+      if (!prefill) return;
+      document.getElementById('register-modal-bg').classList.remove('hidden');
+      document.getElementById('regPartNumber').value = prefill.partNumber || "";
+      document.getElementById('regPartName').value = prefill.partName || "";
+      document.getElementById('regPartNumberDisplay').value = prefill.partNumber || "";
+      document.getElementById('regCost').value = prefill.cost || "";
+      document.getElementById('regSellingPrice').value = prefill.sellingPrice || "";
+      document.getElementById('regAvailability').value = prefill.availability || "";
+      document.getElementById('regStockStatus').value = prefill.stockStatus || "";
+    }
+    function closeRegisterModal() {
+      document.getElementById('register-modal-bg').classList.add('hidden');
+      productDraft = null;
+    }
+
+    document.getElementById('registerForm').onsubmit = function(e) {
+      e.preventDefault();
+      const shelves = JSON.parse(localStorage.getItem('shelves')) || [];
+      const partNumber = document.getElementById('regPartNumber').value;
+      const idx = shelves.findIndex(item => item.partNumber === partNumber);
+      if (idx !== -1) {
+        shelves[idx].partName = document.getElementById('regPartName').value;
+        shelves[idx].cost = parseFloat(document.getElementById('regCost').value);
+        shelves[idx].sellingPrice = parseFloat(document.getElementById('regSellingPrice').value);
+        shelves[idx].availability = parseInt(document.getElementById('regAvailability').value);
+        shelves[idx].stockStatus = document.getElementById('regStockStatus').value;
+        shelves[idx].registeredByScan = true;
+        localStorage.setItem('shelves', JSON.stringify(shelves));
+        closeRegisterModal();
+        renderList();
+        alert("Product registered by scan successfully!");
+      }
+    };
+
+    function getProductDraft(partNumber) {
+      const shelves = JSON.parse(localStorage.getItem('shelves')) || [];
+      return shelves.find(item => item.partNumber === partNumber) || {};
+    }
+
+    document.getElementById('toggleBtn').onclick = function() {
+      showingRegistered = !showingRegistered;
+      this.textContent = showingRegistered ? "Show Not Registered" : "Show Registered";
+      renderList();
+    };
+
+    // Make modal and scan functions global
+    window.openQrModalForProduct = openQrModalForProduct;
+    window.closeQrModal = closeQrModal;
+
+    renderList();
+  </script>
+</body>
+</html>

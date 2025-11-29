@@ -1,0 +1,820 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zaya Credits - Spare Parts History</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-image: url(images/rift.jpg);
+      background-size: cover;
+      background-repeat: no-repeat;
+      background-position: center center;
+      background-attachment: fixed;
+      min-height: 100vh;
+    }
+    #filterSidebar {
+      transition: transform 0.3s ease-in-out;
+      width: 20rem;
+      right: 0;
+      top: 0;
+      height: 100%;
+      z-index: 1050;
+      transform: translateX(100%);
+      position: fixed;
+      background: white;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.15);
+    }
+    .filter-sidebar-open #filterSidebar {
+      transform: translateX(0);
+    }
+    #filterBackdrop {
+      display: none;
+      position: fixed;
+      z-index: 1049;
+      inset: 0;
+      background: rgba(0,0,0,0.2);
+    }
+    .filter-sidebar-open #filterBackdrop {
+      display: block;
+    }
+    .credit-input {
+      width: 110px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      padding: 0.25rem 2.2em 0.25rem 0.5rem;
+      text-align: right;
+      background: white;
+      position: relative;
+      transition: box-shadow 0.2s;
+    }
+    .paidamount-box:focus {
+      box-shadow: 0 0 0 2px #22c55e33;
+    }
+    .plus-btn-in {
+      width: 1.3em;
+      height: 1.3em;
+      font-size: 1em;
+      padding: 0;
+      border-radius: 50%;
+      border: none;
+      background: #fff;
+      color: #111;
+      cursor: pointer;
+      position: absolute;
+      right: 5px;
+      top: 50%;
+      transform: translateY(-50%);
+      opacity: 0;
+      z-index: 2;
+      transition: opacity 0.2s, background 0.2s, color 0.2s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .plus-btn-in:hover, .paidamount-wrap:focus-within .plus-btn-in, .paidamount-wrap:hover .plus-btn-in {
+      opacity: 1;
+      background: #f3f4f6;
+      color: #111;
+    }
+    .paidamount-wrap {
+      position: relative;
+      display: inline-block;
+      width: 110px;
+    }
+    .i-btn {
+      background: #e5e7eb;
+      color: #2563eb;
+      border-radius: 50%;
+      width: 1.5em;
+      height: 1.5em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      margin-left: 0.5em;
+      font-size: 1em;
+      transition: background 0.2s;
+    }
+    .i-btn:hover {
+      background: #2563eb;
+      color: white;
+    }
+    .due-date-label {
+      margin-left: 8px;
+      color: #2563eb;
+      font-weight: bold;
+      font-size: 0.95em;
+      display: none;
+    }
+    .due-date-input {
+      display: inline-block;
+      margin-left: 8px;
+      font-size: 0.95em;
+    }
+    html, body {
+      height: 100%;
+    }
+    body {
+      overflow-y: auto;
+    }
+    body::-webkit-scrollbar {
+      width: 10px;
+    }
+    body::-webkit-scrollbar-thumb {
+      background: #d1d5db;
+      border-radius: 5px;
+    }
+    body::-webkit-scrollbar-track {
+      background: #f3f4f6;
+    }
+    body {
+      scrollbar-width: thin;
+      scrollbar-color: #d1d5db #f3f4f6;
+    }
+    .clickable {
+      cursor:pointer;
+      user-select:none;
+    }
+    .due-alarm-row {
+      background: #ffe899 !important;
+      animation: blink-alarm 1s steps(2, start) infinite;
+    }
+    @keyframes blink-alarm {
+      to {
+        background: #fff6d6 !important;
+      }
+    }
+    .overdue-row {
+      background: #ffb6b6 !important;
+      animation: blink-overdue 1s steps(2, start) infinite;
+    }
+    @keyframes blink-overdue {
+      to {
+        background: #fff0f0 !important;
+      }
+    }
+    .call-btn {
+      margin-left: 0.5em;
+      color: #2563eb;
+      text-decoration: underline;
+      font-weight: normal;
+      font-size: 0.98em;
+      background: none;
+      border: none;
+      padding: 0;
+      display: inline;
+      cursor: pointer;
+    }
+    .call-btn:visited {
+      color: #1d4ed8;
+    }
+    .call-btn:hover {
+      color: #1d4ed8;
+      text-decoration: underline;
+      background: none;
+    }
+    .overdue-toggle-btn {
+      margin-left: 0.5em;
+      background: #ffcccc;
+      color: #b91c1c;
+      border: 1px solid #b91c1c;
+      border-radius: 6px;
+      font-weight: bold;
+      padding: 0.2em 0.8em;
+      cursor: pointer;
+      font-size: 1em;
+      transition: background 0.2s, color 0.2s;
+    }
+    .overdue-toggle-btn:hover {
+      background: #b91c1c;
+      color: #fff;
+    }
+  </style>
+</head>
+<body class="flex flex-col relative">
+  <!-- Sidebar -->
+  <div id="sidebar" class="fixed top-0 left-0 h-full w-64 bg-white shadow-lg transform -translate-x-full transition-transform duration-300 z-50">
+    <div class="p-6">
+      <h2 class="text-2xl font-bold text-blue-600 mb-8">Menu</h2>
+      <ul class="space-y-6">
+        <li><a href="homezaya.html" class="text-gray-700 hover:text-blue-600 text-lg">Home</a></li>
+        <li><a href="stock.html" class="text-gray-700 hover:text-blue-600 text-lg">➕Add Sold Products</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="absolute top-8 left-8 flex items-center space-x-2 z-10">
+    <h1 class="text-white text-3xl font-bold">Zaya Iveco Spare Parts</h1>
+    <button onclick="toggleSidebar()" class="focus:outline-none">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+  </div>
+  <div class="absolute top-8 right-8 z-10 flex items-center space-x-2">
+    <button onclick="toggleFilterSidebar()" class="focus:outline-none bg-grey-500 hover: text-white font-bold py-2 px-4 rounded flex items-center gap-2">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L14 12.414V19a1 1 0 01-.553.894l-4 2A1 1 0 018 21v-8.586L3.293 6.707A1 1 0 013 6V4z" />
+      </svg>
+    </button>
+    <a href="homezaya.html" class="text-white bg-gray-500 hover:bg-blue-500 py-2 px-4 rounded-lg transition duration-300">
+      Go to Home
+    </a>
+  </div>
+  <div id="filterBackdrop"></div>
+  <!-- Filter Sidebar -->
+  <div id="filterSidebar">
+    <div class="p-6">
+      <h2 class="text-2xl font-bold mb-6 text-blue-600">Filter Credits</h2>
+      <div class="space-y-4">
+        <input type="date" id="filterDate" class="py-2 px-4 rounded-lg border w-full" placeholder="Date" />
+        <input type="text" id="filterPartName" class="py-2 px-4 rounded-lg border w-full" placeholder="Part Name or Number" />
+        <input type="text" id="filterCustomer" class="py-2 px-4 rounded-lg border w-full" placeholder="Customer Name" />
+        <input type="text" id="filterPhone" class="py-2 px-4 rounded-lg border w-full" placeholder="Phone Number" />
+      </div>
+      <div class="flex justify-end mt-6">
+        <button onclick="clearFilters()" class="bg-gray-300 hover:bg-gray-400 text-gray-700 font-bold py-2 px-6 rounded">
+          Clear
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="flex-grow flex flex-col items-center p-8 mt-24">
+    <h1 class="text-3xl font-bold text-white mb-8">ZAYA CREDITS</h1>
+    <div id="historyContainer" class="w-full max-w-6xl"></div>
+    <div id="overdueSection" class="w-full max-w-6xl" style="display:none;"></div>
+    <div id="continueSection" class="mt-6" style="display:none;">
+      <button id="continueBtn" class="bg-blue-600 text-white px-8 py-3 rounded-lg font-bold text-lg hover:bg-blue-800 transition">
+        Continue
+      </button>
+    </div>
+  </div>
+  <script>
+    function getTodayString() {
+      return new Date().toISOString().slice(0, 10);
+    }
+    let dueDatesVisiblePerDate = {};
+    let isFiltered = false;
+    let showingOverdue = false;
+
+    function isOverdue(entry) {
+      if (!entry.dueDate) return false;
+      const today = getTodayString();
+      const creditLeft = (entry.creditLeft ?? (entry.totalPayment - (entry.paidAmount || 0)));
+      return (creditLeft > 0) && (entry.dueDate < today);
+    }
+
+    function showDueTodayThenDefault() {
+      const creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+      const today = getTodayString();
+      const dueToday = creditHistory.filter(entry => entry.dueDate === today && ((entry.creditLeft ?? (entry.totalPayment - (entry.paidAmount || 0))) > 0));
+      if (dueToday.length > 0) {
+        loadCreditHistory(true, dueToday, true);
+        document.getElementById('continueSection').style.display = '';
+        document.getElementById('continueBtn').onclick = function() {
+          loadCreditHistory();
+          document.getElementById('continueSection').style.display = 'none';
+          document.getElementById('overdueSection').style.display = 'none';
+          showingOverdue = false;
+        };
+      } else {
+        loadCreditHistory();
+        document.getElementById('continueSection').style.display = 'none';
+        document.getElementById('overdueSection').style.display = 'none';
+        showingOverdue = false;
+      }
+    }
+
+    function loadCreditHistory(filtered = false, overrideList = null, showOverdueButton = false) {
+      const creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+      let filteredHistory = creditHistory;
+      isFiltered = filtered;
+      showingOverdue = false;
+
+      if (overrideList) filteredHistory = overrideList;
+      else if (filtered) {
+        const filterDate = document.getElementById('filterDate').value;
+        const filterPartName = document.getElementById('filterPartName').value.trim().toLowerCase();
+        const filterCustomer = document.getElementById('filterCustomer').value.trim().toLowerCase();
+        const filterPhone = document.getElementById('filterPhone').value.trim().toLowerCase();
+        filteredHistory = creditHistory.filter(item => {
+          let matches = true;
+          if (filterDate) {
+            matches = matches && (new Date(item.datetime).toLocaleDateString() === new Date(filterDate).toLocaleDateString());
+          }
+          if (filterPartName) {
+            matches = matches && (
+              (item.partName && item.partName.toLowerCase().includes(filterPartName)) ||
+              (item.partNumber && item.partNumber.toLowerCase().includes(filterPartName))
+            );
+          }
+          if (filterCustomer) {
+            matches = matches && (item.customer && item.customer.toLowerCase().includes(filterCustomer));
+          }
+          if (filterPhone) {
+            matches = matches && (item.phoneNumber && item.phoneNumber.toLowerCase().includes(filterPhone));
+          }
+          return matches;
+        });
+      }
+
+      const container = document.getElementById('historyContainer');
+      container.innerHTML = '';
+
+      if (overrideList || filtered) {
+        if (filteredHistory.length === 0) {
+          container.innerHTML = `
+            <div class="flex flex-col items-center justify-center bg-white bg-opacity-70 p-8 rounded-xl shadow-md text-gray-600">
+              <div class="text-5xl mb-4">📜</div>
+              <p class="text-xl font-semibold">No credit history found.</p>
+            </div>
+          `;
+          return;
+        }
+        // Add Overdue Button if showing due today only
+        let overdueBtnHtml = '';
+        if (showOverdueButton) {
+          overdueBtnHtml = `<button id="overdueToggleBtn" class="overdue-toggle-btn" onclick="toggleOverdueCredits()">Show Overdue</button>`;
+        }
+        container.innerHTML = overdueBtnHtml;
+        const table = document.createElement('table');
+        table.className = "w-full text-sm bg-white rounded-xl shadow-lg mt-3";
+        table.innerHTML = `
+          <thead class="bg-gray-200">
+            <tr>
+              <th class="py-2 px-4 text-left">Date</th>
+              <th class="py-2 px-4 text-left">Part Name</th>
+              <th class="py-2 px-4 text-left">Part Number</th>
+              <th class="py-2 px-4 text-left">Quantity</th>
+              <th class="py-2 px-4 text-left">Total Payment</th>
+              <th class="py-2 px-4 text-left">Customer</th>
+              <th class="py-2 px-4 text-left">Phone Number</th>
+              <th class="py-2 px-4 text-left">Paid Amount</th>
+              <th class="py-2 px-4 text-left">Credit Left</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filteredHistory.map((p, idx) => {
+              const dateObj = new Date(p.datetime);
+              const dateStr = dateObj.toLocaleDateString();
+              let creditLeftValue = typeof p.creditLeft === "number" ? p.creditLeft : (p.totalPayment - (p.paidAmount || 0));
+              let displayCreditLeft = creditLeftValue === 0 ? "Paid✅" : creditLeftValue;
+              const dueToday = (p.dueDate === getTodayString() && creditLeftValue > 0);
+              const overdue = isOverdue(p);
+              const rowClass = dueToday ? 'due-alarm-row' : overdue ? 'overdue-row' : '';
+              const showCallBtn = (dueToday || overdue) && p.phoneNumber;
+              const phoneButton = showCallBtn
+                ? `<a href="tel:${p.phoneNumber}" class="call-btn" title="Call Customer">Call</a>`
+                : '';
+              return `
+                <tr class="border-t ${rowClass}">
+                  <td class="py-2 px-4">${dateStr}</td>
+                  <td class="py-2 px-4">${p.partName}</td>
+                  <td class="py-2 px-4">${p.partNumber}</td>
+                  <td class="py-2 px-4">${p.quantity}</td>
+                  <td class="py-2 px-4">${p.totalPayment}</td>
+                  <td class="py-2 px-4">${p.customer}</td>
+                  <td class="py-2 px-4">${p.phoneNumber || ''} ${phoneButton}</td>
+                  <td class="py-2 px-4">${p.paidAmount || 0}</td>
+                  <td class="py-2 px-4">${displayCreditLeft}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        `;
+        container.appendChild(table);
+        document.getElementById('overdueSection').style.display = showingOverdue ? '' : 'none';
+        return;
+      }
+
+      // GROUPED BY DATE TABLE LOGIC
+      if (creditHistory.length === 0) {
+        container.innerHTML = `
+          <div class="flex flex-col items-center justify-center bg-white bg-opacity-70 p-8 rounded-xl shadow-md text-gray-600">
+            <div class="text-5xl mb-4">📜</div>
+            <p class="text-xl font-semibold">No credit history found.</p>
+          </div>
+        `;
+        return;
+      }
+      const groupedByDate = {};
+      creditHistory.forEach(item => {
+        const date = new Date(item.datetime).toLocaleDateString();
+        if (!groupedByDate[date]) {
+          groupedByDate[date] = [];
+        }
+        groupedByDate[date].push(item);
+      });
+
+      for (const [date, entries] of Object.entries(groupedByDate)) {
+        if (dueDatesVisiblePerDate[date] === undefined) {
+          dueDatesVisiblePerDate[date] = false;
+        }
+        const section = document.createElement('section');
+        section.className = "bg-white p-8 rounded-xl shadow-lg mb-8";
+
+        const header = document.createElement('div');
+        header.className = "flex justify-between items-center mb-4";
+
+        const title = document.createElement('h2');
+        title.className = "text-2xl font-bold text-gray-700 clickable";
+        title.textContent = `Date: ${date}`;
+        title.onclick = function() {
+          toggleAllDueDatesForDate(date, entries.length);
+        };
+        header.appendChild(title);
+
+        const buttonsDiv = document.createElement('div');
+        buttonsDiv.className = "flex gap-2";
+
+        const toggleButton = document.createElement('button');
+        toggleButton.className = "bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded flex items-center gap-2";
+        toggleButton.innerHTML = `<span id="icon-${date}">🔽</span><span>Open</span>`;
+        toggleButton.onclick = function() {
+          toggleDetails(date);
+        };
+        toggleButton.id = `toggle-${date}`;
+        buttonsDiv.appendChild(toggleButton);
+
+        const deleteButton = document.createElement('button');
+        deleteButton.className = "bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded flex items-center gap-2";
+        deleteButton.innerHTML = `<span>🗑️</span><span>Delete</span>`;
+        deleteButton.onclick = function() {
+          deleteDay(date);
+        };
+        buttonsDiv.appendChild(deleteButton);
+
+        header.appendChild(buttonsDiv);
+        section.appendChild(header);
+
+        const detailsDiv = document.createElement('div');
+        detailsDiv.className = "hidden";
+        detailsDiv.id = `details-${date}`;
+
+        const table = document.createElement('table');
+        table.className = "w-full text-sm";
+
+        table.innerHTML = `
+          <thead class="bg-gray-200">
+            <tr>
+              <th class="py-2 px-4 text-left">Part Name</th>
+              <th class="py-2 px-4 text-left">Part Number</th>
+              <th class="py-2 px-4 text-left">Quantity</th>
+              <th class="py-2 px-4 text-left">Total Payment</th>
+              <th class="py-2 px-4 text-left">Customer</th>
+              <th class="py-2 px-4 text-left">Phone Number</th>
+              <th class="py-2 px-4 text-left">Paid Amount</th>
+              <th class="py-2 px-4 text-left">Credit Left</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${entries.map((p, idx) => {
+              let creditLeftValue = typeof p.creditLeft === "number" ? p.creditLeft : (p.totalPayment - (p.paidAmount || 0));
+              let displayCreditLeft = creditLeftValue === 0 ? "Paid✅" : creditLeftValue;
+              const dueToday = (p.dueDate === getTodayString() && creditLeftValue > 0);
+              const overdue = isOverdue(p);
+              const rowClass = dueToday ? 'due-alarm-row' : overdue ? 'overdue-row' : '';
+              const showCallBtn = (dueToday || overdue) && p.phoneNumber;
+              const phoneButton = showCallBtn
+                ? `<a href="tel:${p.phoneNumber}" class="call-btn" title="Call Customer">Call</a>`
+                : '';
+              return `
+              <tr class="border-t ${rowClass}">
+                <td class="py-2 px-4">${p.partName}</td>
+                <td class="py-2 px-4">${p.partNumber}</td>
+                <td class="py-2 px-4">${p.quantity}</td>
+                <td class="py-2 px-4">${p.totalPayment}</td>
+                <td class="py-2 px-4">
+                  <span class="clickable" ondblclick="showDueDateInput(this, '${date}', ${idx})" onclick="toggleDueDateDisplay('${date}', ${idx})">
+                    ${p.customer}
+                  </span>
+                </td>
+                <td class="py-2 px-4">${p.phoneNumber || ''} ${phoneButton}</td>
+                <td class="py-2 px-4 flex items-center">
+                  <div class="paidamount-wrap">
+                    <input type="number" min="0" class="credit-input paidamount-box" data-date="${date}" data-index="${idx}" value="${p.paidAmount || 0}" readonly>
+                    <button title="Add to Paid Amount" class="plus-btn-in" tabindex="-1"
+                      onclick="addToPaidAmount(this, '${date}', ${idx}); return false;"
+                      >+</button>
+                  </div>
+                  <button title="Payment History" class="i-btn ml-2" onclick="showPaidHistory(this, '${date}', ${idx}); return false;">i</button>
+                </td>
+                <td class="py-2 px-4 clickable" id="creditLeft-${date}-${idx}" onclick="toggleShowDueDate('${date}', ${idx})">
+                  ${displayCreditLeft}
+                  <span id="dueDateSpan-${date}-${idx}" class="due-date-label">
+                    ${p.dueDate ? "Due: " + p.dueDate : ""}
+                  </span>
+                </td>
+              </tr>
+            `}).join('')}
+          </tbody>
+        `;
+        detailsDiv.appendChild(table);
+        section.appendChild(detailsDiv);
+
+        container.appendChild(section);
+      }
+    }
+
+    function toggleOverdueCredits() {
+      const overdueSection = document.getElementById('overdueSection');
+      const btn = document.getElementById('overdueToggleBtn');
+      if (showingOverdue) {
+        overdueSection.style.display = 'none';
+        showingOverdue = false;
+        if (btn) btn.textContent = "Show Overdue";
+      } else {
+        showOverdueCredits();
+        overdueSection.style.display = '';
+        showingOverdue = true;
+        if (btn) btn.textContent = "Hide Overdue";
+      }
+    }
+
+    function showOverdueCredits() {
+      const creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+      const overdue = creditHistory.filter(isOverdue);
+      const overdueSection = document.getElementById('overdueSection');
+      overdueSection.innerHTML = '';
+      if (overdue.length === 0) {
+        overdueSection.innerHTML = `<div class="flex flex-col items-center justify-center bg-white bg-opacity-70 p-8 rounded-xl shadow-md text-gray-600">
+          <div class="text-5xl mb-4">📜</div>
+          <p class="text-xl font-semibold">No overdue credits.</p>
+        </div>`;
+      } else {
+        const table = document.createElement('table');
+        table.className = "w-full text-sm bg-white rounded-xl shadow-lg mt-3";
+        table.innerHTML = `
+          <thead class="bg-gray-200">
+            <tr>
+              <th class="py-2 px-4 text-left">Date</th>
+              <th class="py-2 px-4 text-left">Part Name</th>
+              <th class="py-2 px-4 text-left">Part Number</th>
+              <th class="py-2 px-4 text-left">Quantity</th>
+              <th class="py-2 px-4 text-left">Total Payment</th>
+              <th class="py-2 px-4 text-left">Customer</th>
+              <th class="py-2 px-4 text-left">Phone Number</th>
+              <th class="py-2 px-4 text-left">Paid Amount</th>
+              <th class="py-2 px-4 text-left">Credit Left</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${overdue.map((p, idx) => {
+              const dateObj = new Date(p.datetime);
+              const dateStr = dateObj.toLocaleDateString();
+              let creditLeftValue = typeof p.creditLeft === "number" ? p.creditLeft : (p.totalPayment - (p.paidAmount || 0));
+              let displayCreditLeft = creditLeftValue === 0 ? "Paid✅" : creditLeftValue;
+              const showCallBtn = p.phoneNumber;
+              const phoneButton = showCallBtn
+                ? `<a href="tel:${p.phoneNumber}" class="call-btn" title="Call Customer">Call</a>`
+                : '';
+              return `
+                <tr class="border-t overdue-row">
+                  <td class="py-2 px-4">${dateStr}</td>
+                  <td class="py-2 px-4">${p.partName}</td>
+                  <td class="py-2 px-4">${p.partNumber}</td>
+                  <td class="py-2 px-4">${p.quantity}</td>
+                  <td class="py-2 px-4">${p.totalPayment}</td>
+                  <td class="py-2 px-4">${p.customer}</td>
+                  <td class="py-2 px-4">${p.phoneNumber || ''} ${phoneButton}</td>
+                  <td class="py-2 px-4">${p.paidAmount || 0}</td>
+                  <td class="py-2 px-4">${displayCreditLeft}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        `;
+        overdueSection.appendChild(table);
+      }
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      sidebar.classList.toggle('-translate-x-full');
+    }
+    function toggleFilterSidebar(show) {
+      if (show === false) {
+        document.body.classList.remove('filter-sidebar-open');
+      } else {
+        document.body.classList.add('filter-sidebar-open');
+      }
+    }
+    function clearFilters() {
+      document.getElementById('filterDate').value = '';
+      document.getElementById('filterPartName').value = '';
+      document.getElementById('filterCustomer').value = '';
+      document.getElementById('filterPhone').value = '';
+      isFiltered = false;
+      loadCreditHistory(false);
+    }
+    function setupAutoFilter() {
+      const filterFields = [
+        document.getElementById('filterDate'),
+        document.getElementById('filterPartName'),
+        document.getElementById('filterCustomer'),
+        document.getElementById('filterPhone')
+      ];
+      filterFields.forEach(field => {
+        field.addEventListener('input', () => {
+          loadCreditHistory(true);
+        });
+      });
+    }
+    function setupMouseLeaveHalfScreen() {
+      document.addEventListener('mousemove', function(e) {
+        if (document.body.classList.contains('filter-sidebar-open')) {
+          const half = window.innerWidth / 2;
+          if (e.clientX < half) {
+            document.body.classList.remove('filter-sidebar-open');
+          }
+        }
+      });
+    }
+    function toggleAllDueDatesForDate(date, length) {
+      dueDatesVisiblePerDate[date] = !dueDatesVisiblePerDate[date];
+      for (let idx = 0; idx < length; idx++) {
+        const dueDateSpan = document.getElementById(`dueDateSpan-${date}-${idx}`);
+        if (dueDateSpan && dueDateSpan.textContent.trim() !== "") {
+          dueDateSpan.style.display = dueDatesVisiblePerDate[date] ? 'inline' : 'none';
+        }
+      }
+    }
+    function toggleDetails(date) {
+      const details = document.getElementById(`details-${date}`);
+      const toggleButton = document.getElementById(`toggle-${date}`);
+      const icon = document.getElementById(`icon-${date}`);
+      if (details.classList.contains('hidden')) {
+        details.classList.remove('hidden');
+        toggleButton.querySelector('span:nth-child(2)').textContent = 'Close';
+        icon.textContent = '🔼';
+      } else {
+        details.classList.add('hidden');
+        toggleButton.querySelector('span:nth-child(2)').textContent = 'Open';
+        icon.textContent = '🔽';
+      }
+    }
+    function deleteDay(date) {
+      if (!confirm(`Are you sure you want to delete all credits for ${date}?`)) return;
+      let creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+      creditHistory = creditHistory.filter(item => {
+        const itemDate = new Date(item.datetime).toLocaleDateString();
+        return itemDate !== date;
+      });
+      localStorage.setItem('creditHistory', JSON.stringify(creditHistory));
+      loadCreditHistory();
+    }
+    function showDueDateInput(span, date, idx) {
+      if (document.getElementById(`dueDateInput-${date}-${idx}`)) return;
+      const dueDateSpan = document.getElementById(`dueDateSpan-${date}-${idx}`);
+      const currentDue = dueDateSpan ? (dueDateSpan.innerText.replace('Due: ', '').trim()) : '';
+      const input = document.createElement('input');
+      input.type = 'date';
+      input.id = `dueDateInput-${date}-${idx}`;
+      input.value = currentDue && currentDue !== "" ? currentDue : '';
+      input.className = 'due-date-input';
+      input.onchange = function() {
+        setDueDate(date, idx, input.value, true);
+      };
+      input.onblur = function() {
+        if (input.value) setDueDate(date, idx, input.value, true);
+        else input.remove();
+      };
+      dueDateSpan.innerHTML = '';
+      dueDateSpan.appendChild(input);
+      dueDateSpan.style.display = "inline";
+      input.focus();
+    }
+    function toggleDueDateDisplay(date, idx) {
+      const dueDateSpan = document.getElementById(`dueDateSpan-${date}-${idx}`);
+      if (dueDateSpan) dueDateSpan.style.display = 'none';
+    }
+    function toggleShowDueDate(date, idx) {
+      const dueDateSpan = document.getElementById(`dueDateSpan-${date}-${idx}`);
+      if (dueDateSpan) {
+        if (dueDateSpan.textContent.trim() === "") return;
+        dueDateSpan.style.display = dueDateSpan.style.display === 'inline' ? 'none' : 'inline';
+      }
+    }
+    function setDueDate(date, idx, value, showNow) {
+      let creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+      const dateStr = date;
+      let count = -1;
+      let realIdx = -1;
+      for (let i = 0; i < creditHistory.length; i++) {
+        if (new Date(creditHistory[i].datetime).toLocaleDateString() === dateStr) {
+          count++;
+          if (count === idx) {
+            realIdx = i;
+            break;
+          }
+        }
+      }
+      if (realIdx !== -1) {
+        creditHistory[realIdx].dueDate = value;
+        localStorage.setItem('creditHistory', JSON.stringify(creditHistory));
+        // Update display
+        const dueDateSpan = document.getElementById(`dueDateSpan-${date}-${idx}`);
+        if (dueDateSpan) {
+          dueDateSpan.innerHTML = "Due: " + value;
+          dueDateSpan.style.display = showNow ? 'inline' : 'none';
+        }
+        alert("Due date set to: " + value);
+        loadCreditHistory(isFiltered);
+      }
+    }
+    function addToPaidAmount(btn, date, idx) {
+      let creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+      const dateStr = date;
+      let count = -1;
+      let realIdx = -1;
+      for (let i = 0; i < creditHistory.length; i++) {
+        if (new Date(creditHistory[i].datetime).toLocaleDateString() === dateStr) {
+          count++;
+          if (count === idx) {
+            realIdx = i;
+            break;
+          }
+        }
+      }
+      if (realIdx !== -1) {
+        const paidInput = btn.parentElement.querySelector('input');
+        const prevAmount = parseFloat(paidInput.value) || 0;
+        const creditLeft = creditHistory[realIdx].totalPayment - prevAmount;
+        if (creditLeft <= 0) {
+          alert("No credit left to add.");
+          return;
+        }
+        let addAmount;
+        while (true) {
+          let addAmountStr = prompt(`Insert the amount to be added to the paid amount (max: ${creditLeft}):`, "");
+          if (addAmountStr === null) return; // Cancelled
+          if (!/^\d+(\.\d+)?$/.test(addAmountStr.trim())) {
+            alert("Please enter a valid positive number.");
+            continue;
+          }
+          addAmount = parseFloat(addAmountStr);
+          if (isNaN(addAmount) || addAmount <= 0) {
+            alert("Please enter a valid positive number.");
+            continue;
+          }
+          if (addAmount > creditLeft) {
+            alert("You cannot add more than the credit left.");
+            continue;
+          }
+          break;
+        }
+        let newPaid = prevAmount + addAmount;
+        creditHistory[realIdx].paidAmount = newPaid;
+        creditHistory[realIdx].creditLeft = creditHistory[realIdx].totalPayment - newPaid;
+        if (creditHistory[realIdx].creditLeft < 0) creditHistory[realIdx].creditLeft = 0;
+        if (!creditHistory[realIdx].paidHistory) creditHistory[realIdx].paidHistory = [];
+        creditHistory[realIdx].paidHistory.push({
+          amount: addAmount,
+          totalAfter: newPaid,
+          date: new Date().toLocaleString()
+        });
+        localStorage.setItem('creditHistory', JSON.stringify(creditHistory));
+        paidInput.value = newPaid;
+        document.getElementById(`creditLeft-${date}-${idx}`).innerHTML =
+          (creditHistory[realIdx].creditLeft === 0 ? "Paid✅" : creditHistory[realIdx].creditLeft) +
+          `<span id="dueDateSpan-${date}-${idx}" class="due-date-label" style="display:none;">${creditHistory[realIdx].dueDate ? "Due: " + creditHistory[realIdx].dueDate : ""}</span>`;
+        loadCreditHistory(isFiltered);
+      }
+    }
+    function showPaidHistory(btn, date, idx) {
+      let creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+      const dateStr = date;
+      let count = -1;
+      let realIdx = -1;
+      for (let i = 0; i < creditHistory.length; i++) {
+        if (new Date(creditHistory[i].datetime).toLocaleDateString() === dateStr) {
+          count++;
+          if (count === idx) {
+            realIdx = i;
+            break;
+          }
+        }
+      }
+      if (realIdx !== -1) {
+        if (!creditHistory[realIdx].paidHistory) creditHistory[realIdx].paidHistory = [];
+        let msg = "Payment History:\n";
+        if (creditHistory[realIdx].paidHistory.length === 0) {
+          msg += "No payment history yet.";
+        } else {
+          msg += creditHistory[realIdx].paidHistory.map(h=>
+            `Added ${h.amount} (Paid Amount Now: ${h.totalAfter}) on ${h.date}`
+          ).join('\n');
+        }
+        alert(msg);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      showDueTodayThenDefault();
+      setupAutoFilter();
+      setupMouseLeaveHalfScreen();
+    });
+  </script>
+</body>
+</html>

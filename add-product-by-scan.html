@@ -1,0 +1,61 @@
+<!-- Add Product by Scan Modal -->
+<div id="addScanModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-xl p-8 shadow-xl max-w-lg w-full relative">
+      <button onclick="closeAddScanModal()" class="absolute top-3 right-4 text-gray-400 hover:text-gray-700 text-2xl">&times;</button>
+      <h2 class="text-xl font-bold mb-4">Add Product by Scan</h2>
+      <div id="addScanStep1" class="flex flex-col gap-4">
+        <button onclick="showAddNewProduct()" class="bg-green-600 hover:bg-green-700 text-white py-2 rounded">Add New Product</button>
+        <button onclick="showAddExistingProduct()" class="bg-blue-600 hover:bg-blue-700 text-white py-2 rounded">Add Existing Product</button>
+      </div>
+      <!-- New Product QR + Form -->
+      <div id="addScanNew" class="hidden">
+        <h3 class="font-semibold mb-2">Scan QR code of New Product</h3>
+        <button class="text-blue-600 underline mb-2" onclick="backToAddScanStep1()">← Back</button>
+        <div id="new-qr-reader" style="width:250px;margin:auto;"></div>
+        <div id="new-qr-msg" class="text-center text-sm text-red-600 mt-2"></div>
+        <form id="newProductForm" class="space-y-3 mt-4 hidden">
+          <input type="hidden" id="newPartNumber">
+          <div>
+            <label class="block font-semibold">Part Name</label>
+            <input type="text" id="newPartName" class="w-full border rounded p-2" required>
+          </div>
+          <div>
+            <label class="block font-semibold">Part Number</label>
+            <input type="text" id="newPartNumberDisplay" class="w-full border rounded p-2 bg-gray-100" readonly>
+          </div>
+          <div>
+            <label class="block font-semibold">Cost</label>
+            <input type="number" id="newCost" class="w-full border rounded p-2" required>
+          </div>
+          <div>
+            <label class="block font-semibold">Selling Price</label>
+            <input type="number" id="newSellingPrice" class="w-full border rounded p-2" required>
+          </div>
+          <div>
+            <label class="block font-semibold">Availability</label>
+            <input type="number" id="newAvailability" class="w-full border rounded p-2" required>
+          </div>
+          <div>
+            <label class="block font-semibold">Stock Status</label>
+            <input type="text" id="newStockStatus" class="w-full border rounded p-2">
+          </div>
+          <button type="submit" class="w-full bg-green-600 text-white py-2 rounded">Register Product</button>
+        </form>
+      </div>
+      <!-- Existing Products List -->
+      <div id="addScanExisting" class="hidden">
+        <h3 class="font-semibold mb-2">Register Existing Product by Scan</h3>
+        <button class="text-blue-600 underline mb-2" onclick="backToAddScanStep1()">← Back</button>
+        <div id="existing-list"></div>
+      </div>
+      <!-- Existing Product QR Modal -->
+      <div id="qr-modal-bg" class="fixed inset-0 hidden flex items-center justify-center" style="background:rgba(0,0,0,0.6);z-index:60">
+        <div class="bg-white rounded-xl p-6 shadow-xl flex flex-col items-center relative w-full max-w-xs">
+          <button onclick="closeQrModal()" class="absolute top-2 right-2 text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+          <h3 class="mb-3 text-lg font-bold text-center">Scan QR for<br><span id="qrProdName" class="text-blue-600"></span></h3>
+          <div id="qr-reader" style="width: 250px"></div>
+          <div id="qr-msg" class="mt-2 text-center text-sm text-red-600"></div>
+        </div>
+      </div>
+    </div>
+  </div>

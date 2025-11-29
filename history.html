@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sold History</title>
+  <script src="amir.css"></script>
+  <style>
+    body {
+      background-image: url(images/mount.jfif);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      min-height: 100vh;
+      transition: background 0.3s, color 0.3s;
+    }
+    .open-close-btn {
+      display: inline-block;
+      padding: 8px 12px;
+      border: 2px solid #3182ce;
+      border-radius: 4px;
+      background-color: #3182ce;
+      color: white;
+      cursor: pointer;
+    }
+    #editModal {
+      backdrop-filter: blur(5px);
+    }
+    /* Dark mode styles */
+    body.dark {
+      background: #23272f;
+      color: #eee;
+    }
+    body.dark .bg-white { background: #2d3748 !important; }
+    body.dark .text-gray-700 { color: #eee !important; }
+    body.dark .bg-gray-100 { background: #23272f !important; }
+    body.dark .bg-gray-200 { background: #3b4252 !important; }
+    body.dark input, body.dark select, body.dark textarea { background: #23272f; color: #fff; border-color: #555; }
+    body.dark .shadow-lg, body.dark .shadow-2xl { box-shadow: 0 4px 32px #111b; }
+    body.dark .border-gray-300 { border-color: #555 !important; }
+    /* Hide the up-floating export/darkmode */
+    .custom-toolbar { position: absolute; top: 112px; right: 32px; z-index: 40; }
+    @media (max-width: 900px) {
+      .custom-toolbar { right: 0.5rem; }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-100">
+
+<!-- Horizontal Toolbar: Export, Dark Mode, Go Home (top right) -->
+<div class="fixed top-4 right-4 z-50 flex flex-row items-center space-x-2">
+  <button id="darkModeToggle" class="bg-gray-800 text-white px-4 py-2 rounded shadow flex items-center gap-1">
+    <span id="darkModeIcon">🌙</span> <span id="darkModeLabel">Dark Mode</span>
+  </button>
+  <button onclick="exportToCSV()" class="bg-green-600 text-white px-4 py-2 rounded shadow">Export CSV</button>
+  <a href="homezaya.html" class="bg-blue-500 hover:bg-gray-500 text-white py-2 px-4 rounded shadow text-center block">Go to Home</a>
+</div>
+
+<!-- Undo Delete Banner -->
+<div id="undoBanner" class="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 hidden bg-yellow-100 border border-yellow-400 text-yellow-900 px-6 py-3 rounded shadow-lg flex items-center gap-4">
+  <span id="undoBannerText">Item deleted.</span>
+  <button onclick="undoDelete()" class="bg-yellow-500 text-white px-3 py-1 rounded">Undo</button>
+  <button onclick="hideUndoBanner()" class="ml-2 text-yellow-700 hover:underline">&times;</button>
+</div>
+
+<!-- Sidebar -->
+<div id="sidebar" class="fixed top-0 left-0 h-full w-64 bg-white shadow-lg transform -translate-x-full transition-transform duration-300 z-50">
+  <div class="p-6">
+    <h2 class="text-2xl font-bold text-blue-600 mb-8">Menu</h2>
+    <ul class="space-y-6">
+      <li><a href="homezaya.html" class="text-gray-700 hover:text-blue-600 text-lg">Home</a></li>
+      <li><a href="stock.html" class="text-gray-700 hover:text-blue-600 text-lg">➕ Add Sold Products</a></li>
+    </ul>
+  </div>
+</div>
+
+<!-- Top Navbar -->
+<div class="absolute top-8 left-8 flex items-center space-x-2">
+  <h1 class="text-white text-3xl font-bold">Zaya Iveco Spare Parts</h1>
+  <button onclick="toggleSidebar()" class="focus:outline-none">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  </button>
+</div>
+
+<!-- Main Content -->
+<div class="container mx-auto my-12 p-4">
+  <div class="flex flex-col items-center">
+    <div class="flex flex-wrap items-center gap-2 mb-6">
+      <h2 class="text-3xl font-bold mr-4">Sold History</h2>
+      <!-- Unified Search Bar -->
+      <input
+        id="searchBar"
+        type="text"
+        style="width: 300px;"
+        placeholder="Search by Date, Name, or Number"
+        class="px-2 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+        oninput="onInputSearch()"
+        autocomplete="off"
+      />
+      <button onclick="setQuickDate('today')" class="bg-gray-50 text-gray px-3 py-2 rounded text-sm">Today</button>
+      <button onclick="setQuickDate('yesterday')" class="bg-blue-500 text-white px-3 py-2 rounded text-sm">Yesterday</button>
+      <button id="resetBtn"
+              onclick="resetSearch()"
+              style="display:none"
+              class="bg-red-500 text-white px-3 py-2 rounded text-sm">
+        Reset</button>
+    </div>
+    <!-- Responsive Table -->
+    <div id="historyTable" class="bg-white p-10 rounded-2xl shadow-lg w-full max-w-7xl overflow-x-auto"></div>
+  </div>
+</div>
+
+<!-- Edit Modal (unchanged) -->
+<div id="editModal" class="fixed inset-0 hidden bg-black bg-opacity-50 flex justify-center items-center z-50">
+  <div class="bg-white p-8 rounded-2xl shadow-2xl w-[400px] animate-scaleIn">
+    <h2 class="text-2xl font-bold mb-6 text-center text-blue-600">Edit Sold Product</h2>
+    <div class="space-y-4">
+      <input id="editPartName" class="w-full border p-2 rounded" placeholder="Part Name" />
+      <input id="editPartNumber" class="w-full border p-2 rounded" placeholder="Part Number" />
+      <input id="editQuantity" type="number" class="w-full border p-2 rounded" placeholder="Quantity" oninput="updateProfitFields()" />
+      <input id="editPrice" type="number" class="w-full border p-2 rounded" placeholder="Selling Price" oninput="updateProfitFields()" />
+      <input id="editCost" type="number" class="w-full border p-2 rounded" placeholder="Cost" oninput="updateProfitFields()" />
+      <input id="editProfit" type="number" class="w-full border p-2 rounded" placeholder="Total Profit" readonly />
+      <input id="editColdProfit" type="number" class="w-full border p-2 rounded" placeholder="Profit" readonly />
+      <input id="editStockstatus" class="w-full border p-2 rounded" placeholder="Shelf Number (Stock Status)" />
+      <div id="imagePreview" class="text-center text-gray-600 font-semibold mt-2 hidden"></div>
+    </div>
+    <div class="flex justify-end gap-4 mt-6">
+      <button onclick="closeEditModal()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded">Cancel</button>
+      <button onclick="saveEdit()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.head.insertAdjacentHTML('beforeend', `<style>
+@keyframes scaleIn {
+  0% { transform: scale(0.7); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-scaleIn { animation: scaleIn 0.3s ease forwards; }
+</style>`);
+
+let currentEditDate = null;
+let currentEditPartNumber = null;
+
+// --- Dark Mode ---
+const darkModeToggle = document.getElementById('darkModeToggle');
+darkModeToggle.onclick = function () {
+  document.body.classList.toggle('dark');
+  localStorage.setItem('darkMode', document.body.classList.contains('dark') ? '1' : '0');
+  document.getElementById('darkModeIcon').textContent = document.body.classList.contains('dark') ? "☀️" : "🌙";
+  document.getElementById('darkModeLabel').textContent = document.body.classList.contains('dark') ? "Light Mode" : "Dark Mode";
+};
+if (localStorage.getItem('darkMode') === '1') {
+  document.body.classList.add('dark');
+  document.getElementById('darkModeIcon').textContent = "☀️";
+  document.getElementById('darkModeLabel').textContent = "Light Mode";
+} else {
+  document.getElementById('darkModeIcon').textContent = "🌙";
+  document.getElementById('darkModeLabel').textContent = "Dark Mode";
+}
+
+// --- Undo Delete ---
+let undoTimer = null;
+let lastDeleted = null;
+function showUndoBanner(text = "Item deleted.") {
+  const banner = document.getElementById('undoBanner');
+  document.getElementById('undoBannerText').textContent = text;
+  banner.classList.remove('hidden');
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndoBanner, 7000);
+}
+function hideUndoBanner() {
+  document.getElementById('undoBanner').classList.add('hidden');
+  lastDeleted = null;
+}
+function undoDelete() {
+  if (!lastDeleted) return;
+  let history = JSON.parse(localStorage.getItem('stockHistory')) || [];
+  if (lastDeleted.type === "single") {
+    history.push(lastDeleted.item);
+  } else if (lastDeleted.type === "bulk") {
+    history = history.concat(lastDeleted.items);
+  }
+  localStorage.setItem('stockHistory', JSON.stringify(history));
+  hideUndoBanner();
+  loadHistory();
+}
+
+// Sidebar
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('-translate-x-full');
+}
+// Date helpers
+function pad(n) { return n.toString().padStart(2, '0'); }
+function getDateString(offset=0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`;
+}
+function setQuickDate(type) {
+  let val = "";
+  if (type === "today") val = getDateString();
+  if (type === "yesterday") val = getDateString(-1);
+  document.getElementById('searchBar').value = val;
+  showResetBtnIfNeeded();
+  loadHistory();
+}
+function resetSearch() {
+  document.getElementById('searchBar').value = '';
+  document.getElementById('resetBtn').style.display = 'none';
+  loadHistory();
+}
+function onInputSearch() {
+  showResetBtnIfNeeded();
+  loadHistory();
+}
+function showResetBtnIfNeeded() {
+  const searchVal = document.getElementById('searchBar').value.trim();
+  document.getElementById('resetBtn').style.display = searchVal ? 'inline-block' : 'none';
+}
+
+// --- CSV Export ---
+function exportToCSV() {
+  const history = JSON.parse(localStorage.getItem('stockHistory')) || [];
+  let searchValue = (document.getElementById('searchBar')?.value || '').toLowerCase().trim();
+  let filteredHistory = history;
+  if (searchValue) {
+    let regex = new RegExp(searchValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filteredHistory = filteredHistory.filter(order => {
+      // Date, name, or number matches
+      const dt = new Date(order.datetime);
+      const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+      return (
+        dateString.toLowerCase().includes(searchValue) ||
+        (order.partName && regex.test(order.partName)) ||
+        (order.partNumber && regex.test(order.partNumber))
+      );
+    });
+  }
+  let csv = "Date,Part Name,Part Number,Quantity,Price,Cost,Profit,Total Profit,Total,Payment\n";
+  filteredHistory.forEach(order => {
+    const dt = new Date(order.datetime);
+    const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+    const coldProfit = (order.price - order.cost);
+    const calculatedProfit = coldProfit * order.quantity;
+    const total = order.price * order.quantity;
+    csv += [
+      dateString,
+      `"${order.partName}"`,
+      `"${order.partNumber}"`,
+      order.quantity,
+      order.price,
+      order.cost,
+      coldProfit.toFixed(2),
+      calculatedProfit.toFixed(2),
+      total.toFixed(2),
+      order.paymentMethod
+    ].join(",") + "\n";
+  });
+  const blob = new Blob([csv], {type: "text/csv"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "sold_history.csv";
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => document.body.removeChild(link), 300);
+}
+
+// --- Table & Filtering ---
+function loadHistory() {
+  const history = JSON.parse(localStorage.getItem('stockHistory')) || [];
+  let searchValue = (document.getElementById('searchBar')?.value || '').toLowerCase().trim();
+
+  // Show nothing until there is a search value
+  const table = document.getElementById('historyTable');
+  if (!searchValue) {
+    table.innerHTML = '';
+    return;
+  }
+
+  let filteredHistory = history;
+  if (searchValue) {
+    let regex = new RegExp(searchValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filteredHistory = filteredHistory.filter(order => {
+      const dt = new Date(order.datetime);
+      const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+      return (
+        dateString.toLowerCase().includes(searchValue) ||
+        (order.partName && regex.test(order.partName)) ||
+        (order.partNumber && regex.test(order.partNumber))
+      );
+    });
+  }
+
+  const grouped = groupByDate(filteredHistory);
+  if (!Object.keys(grouped).length) {
+    table.innerHTML = `<div class="text-center text-gray-500 py-12">No sold history found for your search.</div>`;
+    return;
+  }
+
+  table.innerHTML = Object.keys(grouped).map(date => {
+    const orders = grouped[date];
+    const totalAmount = orders.reduce((sum, order) => sum + (order.price * order.quantity), 0);
+    const totalProfit = orders.reduce((sum, order) => sum + ((order.price - order.cost) * order.quantity), 0);
+
+    let rows = orders.map(order => {
+      const coldProfit = order.price - order.cost;
+      const calculatedProfit = (order.price - order.cost) * order.quantity;
+      const total = order.price * order.quantity;
+
+      return `
+      <tr class="border-b">
+        <td class="py-2 px-4">${order.partName}</td>
+        <td class="py-2 px-4">${order.partNumber}</td>
+        <td class="py-2 px-4">${order.quantity}</td>
+        <td class="py-2 px-4">${order.price.toFixed(2)}</td>
+        <td class="py-2 px-4">${order.cost.toFixed(2)}</td>
+        <td class="py-2 px-4">${coldProfit.toFixed(2)}</td>
+        <td class="py-2 px-4">${calculatedProfit.toFixed(2)}</td>
+        <td class="py-2 px-4">${total.toFixed(2)}</td>
+        <td class="py-2 px-4">${order.stockStatus || 'None'}</td>
+        <td class="py-2 px-4">${order.paymentMethod === 'Cash' ? '💵 Cash' : '💳 Credit'}</td>
+        <td class="py-2 px-4">
+          <button onclick="editOrder('${date}', '${order.partNumber}')" class="bg-yellow-500 text-white px-2 py-1 rounded">Edit</button>
+          <button onclick="deleteSingleOrder('${date}','${order.partNumber}')" class="bg-red-500 text-white px-2 py-1 rounded ml-2">Delete</button>
+        </td>
+      </tr>`;
+    }).join('');
+
+    return `
+      <div class="mb-4">
+        <h3 class="text-xl font-bold mt-8 mb-2 flex flex-col sm:flex-row justify-between items-center gap-2">
+          <span>Date: ${date}</span>
+          <span class="text-lg font-semibold text-gray-700">
+            Total: ${totalAmount.toFixed(2)} &nbsp;&nbsp;|&nbsp;&nbsp; 
+            Total Profit: ${totalProfit.toFixed(2)}
+          </span>
+          <div class="flex space-x-4">
+            <button onclick="toggleDateView('${date}')" id="toggle-${date}" class="open-close-btn">Open</button>
+            <button onclick="deleteOrder('${date}')" class="bg-red-500 text-white px-4 py-1 rounded">Delete All</button>
+          </div>
+        </h3>
+        <div id="details-${date}" class="hidden">
+          <div class="overflow-x-auto">
+          <table class="min-w-full text-sm bg-white">
+            <thead class="bg-gray-200">
+              <tr>
+                <th class="py-2 px-4">Part Name</th>
+                <th class="py-2 px-4">Part Number</th>
+                <th class="py-2 px-4">Quantity</th>
+                <th class="py-2 px-4">Selling Price</th>
+                <th class="py-2 px-4">Cost</th>
+                <th class="py-2 px-4">Profit</th>
+                <th class="py-2 px-4">Total Profit</th>
+                <th class="py-2 px-4">Total</th>
+                <th class="py-2 px-4">Shelf</th>
+                <th class="py-2 px-4">Payment</th>
+                <th class="py-2 px-4">Actions</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function groupByDate(history) {
+  // Group by dd/mm/yyyy
+  return history.reduce((acc, order) => {
+    const dt = new Date(order.datetime);
+    const date = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+    if (!acc[date]) acc[date] = [];
+    acc[date].push(order);
+    return acc;
+  }, {});
+}
+
+// --- Undoable Delete ---
+function deleteOrder(date) {
+  let history = JSON.parse(localStorage.getItem('stockHistory')) || [];
+  const deletedOrders = history.filter(order => {
+    const dt = new Date(order.datetime);
+    const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+    return dateString === date;
+  });
+  history = history.filter(order => {
+    const dt = new Date(order.datetime);
+    const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+    return dateString !== date;
+  });
+  localStorage.setItem('stockHistory', JSON.stringify(history));
+  lastDeleted = { type: "bulk", items: deletedOrders };
+  showUndoBanner(`${deletedOrders.length} item(s) deleted.`);
+  loadHistory();
+}
+function deleteSingleOrder(date, partNumber) {
+  let history = JSON.parse(localStorage.getItem('stockHistory')) || [];
+  const deletedOrder = history.find(order => {
+    const dt = new Date(order.datetime);
+    const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+    return dateString === date && order.partNumber == partNumber;
+  });
+  history = history.filter(order => {
+    const dt = new Date(order.datetime);
+    const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+    return !(dateString === date && order.partNumber == partNumber);
+  });
+  localStorage.setItem('stockHistory', JSON.stringify(history));
+  lastDeleted = { type: "single", item: deletedOrder };
+  showUndoBanner("Item deleted.");
+  loadHistory();
+}
+
+// --- Edit Modal ---
+function editOrder(date, partNumber) {
+  currentEditDate = date;
+  currentEditPartNumber = partNumber;
+  const history = JSON.parse(localStorage.getItem('stockHistory')) || [];
+  const order = history.find(o => {
+    const dt = new Date(o.datetime);
+    const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+    return dateString === date && o.partNumber == partNumber;
+  });
+
+  if (order) {
+    document.getElementById('editPartName').value = order.partName;
+    document.getElementById('editPartNumber').value = order.partNumber;
+    document.getElementById('editQuantity').value = order.quantity;
+    document.getElementById('editPrice').value = order.price;
+    document.getElementById('editCost').value = order.cost;
+    document.getElementById('editColdProfit').value = (order.price - order.cost).toFixed(2);
+    document.getElementById('editProfit').value = ((order.price - order.cost) * order.quantity).toFixed(2);
+    document.getElementById('editStockstatus').value = order.stockStatus || '';
+    document.getElementById('imagePreview').textContent = order.imageUrl ? order.imageUrl.split('/').pop() : '';
+    document.getElementById('imagePreview').style.display = order.imageUrl ? 'block' : 'none';
+    document.getElementById('editModal').classList.remove('hidden');
+  }
+}
+function closeEditModal() {
+  document.getElementById('editModal').classList.add('hidden');
+}
+function saveEdit() {
+  const partName = document.getElementById('editPartName').value.trim();
+  const partNumber = document.getElementById('editPartNumber').value.trim();
+  const quantity = document.getElementById('editQuantity').value.trim();
+  const price = document.getElementById('editPrice').value.trim();
+  const cost = document.getElementById('editCost').value.trim();
+  const profit = document.getElementById('editProfit').value.trim();
+  const coldProfit = document.getElementById('editColdProfit').value.trim();
+  const stockStatus = document.getElementById('editStockstatus').value.trim();
+  const imageName = document.getElementById('imagePreview').textContent;
+
+  if (!partName || !partNumber || !quantity || !price || !cost || !profit || !coldProfit || !stockStatus) {
+    alert("Please fill in all fields.");
+    return;
+  }
+
+  const history = JSON.parse(localStorage.getItem('stockHistory')) || [];
+  const index = history.findIndex(o => {
+    const dt = new Date(o.datetime);
+    const dateString = `${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`;
+    return dateString === currentEditDate && o.partNumber == currentEditPartNumber;
+  });
+
+  if (index !== -1) {
+    history[index].partName = partName;
+    history[index].partNumber = partNumber;
+    history[index].quantity = parseInt(quantity);
+    history[index].price = parseFloat(price);
+    history[index].cost = parseFloat(cost);
+    history[index].profit = (history[index].price - history[index].cost) * history[index].quantity;
+    history[index].coldProfit = history[index].price - history[index].cost;
+    history[index].stockStatus = stockStatus;
+    history[index].imageUrl = imageName;
+    localStorage.setItem('stockHistory', JSON.stringify(history));
+    closeEditModal();
+    loadHistory();
+  }
+}
+// Profit is (price - cost) * quantity, Cold Profit is (price - cost)
+function updateProfitFields() {
+  const price = parseFloat(document.getElementById('editPrice').value) || 0;
+  const cost = parseFloat(document.getElementById('editCost').value) || 0;
+  const quantity = parseInt(document.getElementById('editQuantity').value) || 0;
+  document.getElementById('editColdProfit').value = (price - cost).toFixed(2);
+  document.getElementById('editProfit').value = ((price - cost) * quantity).toFixed(2);
+}
+function toggleDateView(date) {
+  const details = document.getElementById(`details-${date}`);
+  const toggleButton = document.getElementById(`toggle-${date}`);
+  if (details.classList.contains('hidden')) {
+    details.classList.remove('hidden');
+    toggleButton.textContent = 'Close';
+  } else {
+    details.classList.add('hidden');
+    toggleButton.textContent = 'Open';
+  }
+}
+window.onload = loadHistory;
+</script>
+</body>
+</html>

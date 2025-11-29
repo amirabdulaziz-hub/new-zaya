@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zaya Profits - Spare Parts History</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script> <!-- For icons -->
+
+  <style>
+    body {
+      background-image: url(images/trs.jpg);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      min-height: 100vh;
+    }
+  </style>
+
+  <script>
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      sidebar.classList.toggle('-translate-x-full');
+    }
+
+    function loadHistory() {
+      const stockHistory = JSON.parse(localStorage.getItem('stockHistory')) || [];
+
+      if (stockHistory.length === 0) {
+        document.getElementById('historyContainer').innerHTML = `
+          <div class="flex flex-col items-center justify-center bg-white bg-opacity-70 p-8 rounded-xl shadow-md text-gray-600">
+            <div class="text-5xl mb-4">📜</div>
+            <p class="text-xl font-semibold">No history found.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const groupedByDate = {};
+
+      stockHistory.forEach(item => {
+        const date = new Date(item.datetime).toLocaleDateString();
+        if (!groupedByDate[date]) {
+          groupedByDate[date] = [];
+        }
+        groupedByDate[date].push(item);
+      });
+
+      const container = document.getElementById('historyContainer');
+      container.innerHTML = '';
+
+      for (const [date, parts] of Object.entries(groupedByDate)) {
+        let dailyTotal = 0;
+
+        const section = document.createElement('section');
+        section.className = "bg-white p-8 rounded-xl shadow-lg mb-8";
+
+        const header = document.createElement('div');
+        header.className = "flex justify-between items-center mb-4";
+
+        const title = document.createElement('h2');
+        title.className = "text-2xl font-bold text-gray-700";
+        title.textContent = `Date: ${date}`;
+        header.appendChild(title);
+
+        const buttonsDiv = document.createElement('div');
+        buttonsDiv.className = "flex gap-2";
+
+        const toggleButton = document.createElement('button');
+        toggleButton.className = "bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded flex items-center gap-2";
+        toggleButton.innerHTML = `<span id="icon-${date}">🔽</span><span>Open</span>`;
+        toggleButton.onclick = function() {
+          toggleDetails(date);
+        };
+        toggleButton.id = `toggle-${date}`;
+        buttonsDiv.appendChild(toggleButton);
+
+        const deleteButton = document.createElement('button');
+        deleteButton.className = "bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded flex items-center gap-2";
+        deleteButton.innerHTML = `<span>🗑️</span><span>Delete</span>`;
+        deleteButton.onclick = function() {
+          deleteDay(date);
+        };
+        buttonsDiv.appendChild(deleteButton);
+
+        header.appendChild(buttonsDiv);
+        section.appendChild(header);
+
+        const detailsDiv = document.createElement('div');
+        detailsDiv.className = "hidden";
+        detailsDiv.id = `details-${date}`;
+
+        const table = document.createElement('table');
+        table.className = "w-full text-sm";
+
+        table.innerHTML = `
+          <thead class="bg-gray-200">
+            <tr>
+              <th class="py-2 px-4 text-left">Part Name (Birr)</th>
+              <th class="py-2 px-4 text-left">Quantity</th>
+              <th class="py-2 px-4 text-left">Price</th>
+              <th class="py-2 px-4 text-left">Total Price (Birr)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${parts.map(p => {
+              const partTotal = p.quantity * p.price;
+              dailyTotal += partTotal;
+              return `
+                <tr class="border-t">
+                  <td class="py-2 px-4">${p.partName}</td>
+                  <td class="py-2 px-4">${p.quantity}</td>
+                  <td class="py-2 px-4">${p.price}</td>
+                  <td class="py-2 px-4">${partTotal.toFixed(2)}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        `;
+
+        detailsDiv.appendChild(table);
+
+        const totalDiv = document.createElement('div');
+        totalDiv.className = "text-right font-bold text-green-600 mt-4";
+        totalDiv.textContent = `Grand Total for ${date}: ${dailyTotal.toFixed(2)} Birr`;
+        detailsDiv.appendChild(totalDiv);
+
+        section.appendChild(detailsDiv);
+
+        container.appendChild(section);
+      }
+    }
+
+    function toggleDetails(date) {
+      const details = document.getElementById(`details-${date}`);
+      const toggleButton = document.getElementById(`toggle-${date}`);
+      const icon = document.getElementById(`icon-${date}`);
+      if (details.classList.contains('hidden')) {
+        details.classList.remove('hidden');
+        toggleButton.querySelector('span:nth-child(2)').textContent = 'Close';
+        icon.textContent = '🔼';
+      } else {
+        details.classList.add('hidden');
+        toggleButton.querySelector('span:nth-child(2)').textContent = 'Open';
+        icon.textContent = '🔽';
+      }
+    }
+
+    function deleteDay(date) {
+      if (!confirm(`Are you sure you want to delete all records for ${date}?`)) return;
+
+      let stockHistory = JSON.parse(localStorage.getItem('stockHistory')) || [];
+      stockHistory = stockHistory.filter(item => {
+        const itemDate = new Date(item.datetime).toLocaleDateString();
+        return itemDate !== date;
+      });
+
+      localStorage.setItem('stockHistory', JSON.stringify(stockHistory));
+      loadHistory();
+    }
+
+    window.addEventListener('DOMContentLoaded', loadHistory);
+  </script>
+</head>
+
+<body class="flex flex-col relative overflow-hidden">
+
+  <!-- Sidebar -->
+  <div id="sidebar" class="fixed top-0 left-0 h-full w-64 bg-white shadow-lg transform -translate-x-full transition-transform duration-300 z-50">
+    <div class="p-6">
+      <h2 class="text-2xl font-bold text-blue-600 mb-8">Menu</h2>
+      <ul class="space-y-6">
+        <li><a href="homezaya.html" class="text-gray-700 hover:text-blue-600 text-lg">Home</a></li>
+        <li><a href="Profit.html" class="text-gray-700 hover:text-blue-600 text-lg">📜 Profits</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Top Left Brand Name + small box button -->
+  <div class="absolute top-8 left-8 flex items-center space-x-2 z-10">
+    <h1 class="text-white text-3xl font-bold">Zaya Iveco Spare Parts</h1>
+    <button onclick="toggleSidebar()" class="focus:outline-none">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Go to Home Button (Top Right) -->
+  <div class="absolute top-8 right-8 z-10">
+    <a href="homezaya.html" class="text-white bg-yellow-500 hover:bg-yellow-500 py-2 px-4 rounded-lg transition duration-300">
+      Go to Home
+    </a>
+  </div>
+
+  <div class="flex-grow flex flex-col items-center p-8 mt-24">
+    <h1 class="text-3xl font-bold text-white mb-8">ZAYA SALES</h1>
+    <div id="historyContainer" class="w-full max-w-6xl"></div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+  </script>
+
+</body>
+</html>

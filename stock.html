@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Register Spare Part</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      background-image: url(images/mount.jfif);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      min-height: 100vh;
+    }
+    #creditBox {
+      margin-top: 1rem;
+      background-color: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+    }
+    #searchResults {
+      position: absolute;
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 0.5rem;
+      z-index: 1000;
+      display: none;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    #searchResults div {
+      padding: 0.5rem;
+      cursor: pointer;
+    }
+    #searchResults div:hover {
+      background-color: #f3f4f6;
+    }
+  </style>
+</head>
+
+<body class="flex items-center justify-center p-4 relative overflow-hidden">
+  
+  <!-- Sidebar -->
+  <div id="sidebar" class="fixed top-0 left-0 h-full w-64 bg-white shadow-lg transform -translate-x-full transition-transform duration-300 z-50">
+    <div class="p-6">
+      <h2 class="text-2xl font-bold text-blue-600 mb-8">Menu</h2>
+      <ul class="space-y-6">
+        <li><a href="homezaya.html" class="text-gray-700 hover:text-blue-600 text-lg">Home</a></li>
+        <li><a href="history.html" class="text-gray-700 hover:text-blue-600 text-lg">Sold Products</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Top Left Brand Name + Button -->
+  <div class="absolute top-8 left-8 flex items-center space-x-2">
+    <h1 class="text-white text-3xl font-bold">Zaya Iveco Spare Parts</h1>
+    <button onclick="toggleSidebar()" class="focus:outline-none">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Go to Home & Scan to Sell Buttons -->
+  <div class="absolute top-8 right-8 flex flex-row items-center space-x-2">
+    <a href="scan-sell.html" class="text-white bg-blue-500 hover:bg-gray-500 py-2 px-4 rounded-lg ml-2 transition duration-300">
+      📱 Scan to Sell
+    </a>
+    <a href="homezaya.html" class="text-white bg-blue-500 hover:bg-gray-500 py-2 px-4 rounded-lg transition duration-300">
+      Go to Home
+    </a>
+  </div>
+
+  <!-- Main Container -->
+  <div class="flex flex-row items-start justify-center space-x-12 w-full max-w-6xl">
+    
+    <!-- Form -->
+    <form id="registerForm" class="bg-white bg-opacity-90 p-6 rounded-xl shadow-lg w-full max-w-xl flex flex-col z-10">
+      <h2 class="text-3xl font-bold text-gray-700 text-center mb-6">Sold Products</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="partName" class="block text-gray-600 mb-2">Part Name</label>
+          <input type="text" id="partName" name="partName" required class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label for="partNumber" class="block text-gray-600 mb-2">Part Number</label>
+          <input type="text" id="partNumber" name="partNumber" required class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label for="quantity" class="block text-gray-600 mb-2">Quantity</label>
+          <input type="number" id="quantity" name="quantity" min="1" required class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label for="price" class="block text-gray-600 mb-2">Selling Price (Birr)</label>
+          <input type="number" id="price" name="price" min="0" required class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label for="cost" class="block text-gray-600 mb-2">Cost (Birr)</label>
+          <input type="number" id="cost" name="cost" min="0" required class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label for="profit" class="block text-gray-600 mb-2">Profit (Birr)</label>
+          <input id="profit" type="text" readonly placeholder="Profit will appear here" 
+                 class="w-full border rounded-lg p-2 text-center font-bold bg-gray-100">
+        </div>
+
+        <div>
+          <label for="StockStatus" class="block text-gray-600 mb-2">Stock Status</label>
+          <input type="text" id="StockStatus" name="StockStatus" maxlength="2" 
+                 class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label for="paymentMethod" class="block text-gray-600 mb-2">Payment Method</label>
+          <select id="paymentMethod" name="paymentMethod" required
+                  class="w-full border rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <option value="" disabled selected>Select Payment Method</option>
+            <option value="Cash">💵 Cash</option>
+            <option value="Credit">💳 Credit</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Register Button -->
+      <div class="flex justify-center mt-6">
+        <button type="submit" 
+          class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-8 rounded-lg transition duration-300">
+          Register Part
+        </button>
+      </div>
+    </form>
+
+    <!-- Credit Box -->
+    <div id="creditBox" class="bg-white bg-opacity-90 p-6 rounded-xl shadow-lg w-full max-w-md hidden" style="margin-top: 2.1rem;">
+      <h2 class="text-2xl font-bold text-gray-700 text-center mb-6">Credit Details</h2>
+      <div class="grid grid-cols-1 gap-4">
+        <div>
+          <label for="creditName" class="block text-gray-600 mb-2">Name</label>
+          <input type="text" id="creditName" name="creditName" 
+                 class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+        <div>
+          <label for="creditPhone" class="block text-gray-600 mb-2">Phone Number</label>
+          <input type="text" id="creditPhone" name="creditPhone" 
+                 class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+      </div>
+    </div>
+    <div id="searchResults"></div>
+  </div>
+
+  <!-- Script -->
+  <script>
+    document.getElementById('paymentMethod').addEventListener('change', function(event) {
+      const creditBox = document.getElementById('creditBox');
+      const creditName = document.getElementById('creditName');
+      const creditPhone = document.getElementById('creditPhone');
+      const registerForm = document.getElementById('registerForm');
+
+      if (event.target.value === 'Credit') {
+        creditBox.classList.remove('hidden');
+        creditName.setAttribute('required', 'required');
+        creditPhone.setAttribute('required', 'required');
+        registerForm.style.marginTop = "2rem";
+      } else {
+        creditBox.classList.add('hidden');
+        creditName.removeAttribute('required');
+        creditPhone.removeAttribute('required');
+        registerForm.style.marginTop = "0";
+      }
+    });
+
+    function attachFormEvents() {
+      const priceInput = document.getElementById('price');
+      const costInput = document.getElementById('cost');
+      const profitInput = document.getElementById('profit');
+      const form = document.getElementById('registerForm');
+      const submitButton = form.querySelector('button[type="submit"]');
+
+      priceInput.addEventListener('input', updateProfit);
+      costInput.addEventListener('input', updateProfit);
+      form.addEventListener('submit', savePart);
+
+      function updateProfit() {
+        const price = parseFloat(priceInput.value);
+        const cost = parseFloat(costInput.value);
+
+        if (!isNaN(price) && !isNaN(cost)) {
+          const profit = price - cost;
+          profitInput.placeholder = profit.toFixed(2) + " Birr";
+          profitInput.style.backgroundColor = profit < 0 ? '#F87171' : '#34D399';
+          profitInput.style.color = 'white';
+        } else {
+          profitInput.placeholder = "Profit will appear here";
+          profitInput.style.backgroundColor = '#F3F4F6';
+          profitInput.style.color = 'black';
+        }
+      }
+
+      function savePart(event) {
+        event.preventDefault();
+
+        const partName = document.getElementById('partName').value.trim();
+        const partNumber = document.getElementById('partNumber').value.trim();
+        const quantity = parseInt(document.getElementById('quantity').value);
+        const price = parseFloat(priceInput.value);
+        const cost = parseFloat(costInput.value);
+        const profitPlaceholder = profitInput.placeholder;
+        const stockStatus = document.getElementById('StockStatus').value.trim();
+        const paymentMethod = document.getElementById('paymentMethod').value;
+
+        const profitText = profitPlaceholder.replace(" Birr", "");
+        const profit = parseFloat(profitText);
+
+        if (!partName || !partNumber || !stockStatus || isNaN(quantity) || isNaN(price) || isNaN(cost) || !paymentMethod) {
+          showNotification("Please fill all fields correctly.", "error");
+          return;
+        }
+
+        if (paymentMethod === 'Credit') {
+          const creditName = document.getElementById('creditName').value.trim();
+          const creditPhone = document.getElementById('creditPhone').value.trim();
+
+          if (!creditName || !creditPhone) {
+            showNotification("Please provide credit name and phone number.", "error");
+            return;
+          }
+
+          // Save to creditHistory
+          const totalPayment = price * quantity;
+          const paidAmount = 0;
+          const creditLeft = totalPayment - paidAmount;
+
+          const creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+          creditHistory.push({
+            partName,
+            partNumber,
+            quantity,
+            totalPayment,
+            customer: creditName,
+            phoneNumber: creditPhone,
+            paidAmount,
+            creditLeft,
+            datetime: new Date().toISOString()
+          });
+          localStorage.setItem('creditHistory', JSON.stringify(creditHistory));
+        }
+
+        // Check and update stock
+        const shelves = JSON.parse(localStorage.getItem('shelves')) || [];
+        const index = shelves.findIndex(item =>
+          item.partName.toLowerCase() === partName.toLowerCase() &&
+          item.partNumber.toLowerCase() === partNumber.toLowerCase()
+        );
+        if (index === -1) {
+          showNotification('Error: Part not found in shelves! Sale not saved.', "error");
+          return;
+        }
+        if (shelves[index].availability < quantity) {
+          showNotification('Error: Not enough stock available!', "error");
+          return;
+        }
+        shelves[index].availability -= quantity;
+        localStorage.setItem('shelves', JSON.stringify(shelves));
+
+        // Save to stockHistory
+        const stockHistory = JSON.parse(localStorage.getItem('stockHistory')) || [];
+        stockHistory.push({
+          partName,
+          partNumber,
+          quantity,
+          price,
+          cost,
+          profit,
+          stockStatus,
+          paymentMethod,
+          datetime: new Date().toISOString()
+        });
+        localStorage.setItem('stockHistory', JSON.stringify(stockHistory));
+
+        // Only save to sales/profit if paymentMethod is Cash (add your logic here if needed)
+
+        // Finish up
+        submitButton.disabled = true;
+        submitButton.textContent = "Processing...";
+        setTimeout(() => {
+          alert("Part registered successfully!");
+          location.reload();
+        }, 2000);
+      }
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+    }
+
+    function showNotification(message, type) {
+      const existing = document.getElementById('notification');
+      if (existing) existing.remove();
+
+      const notification = document.createElement('div');
+      notification.id = 'notification';
+      notification.className = `fixed top-5 right-5 z-50 px-6 py-3 rounded-lg shadow-lg text-white text-lg font-semibold ${
+        type === 'success' ? 'bg-green-500' : 'bg-red-500'
+      } animate-bounce`;
+      notification.innerText = message;
+
+      document.body.appendChild(notification);
+
+      setTimeout(() => {
+        notification.classList.add('opacity-0');
+        setTimeout(() => notification.remove(), 500);
+      }, 3000);
+    }
+
+    if (document.readyState !== 'loading') {
+      attachFormEvents();
+    } else {
+      document.addEventListener('DOMContentLoaded', attachFormEvents);
+    }
+
+    document.getElementById('partName').addEventListener('input', handleSearch);
+    document.getElementById('partNumber').addEventListener('input', handleSearch);
+
+    function handleSearch() {
+      const searchTerm = this.value.trim().toLowerCase();
+      const shelves = JSON.parse(localStorage.getItem('shelves')) || [];
+      const results = shelves.filter(item =>
+        item.partName.toLowerCase().includes(searchTerm) || item.partNumber.toLowerCase().includes(searchTerm)
+      );
+
+      const searchResults = document.getElementById('searchResults');
+      searchResults.innerHTML = '';
+      if (searchTerm && results.length > 0) {
+        results.forEach(item => {
+          const resultDiv = document.createElement('div');
+          resultDiv.textContent = `${item.partName} (${item.partNumber})`;
+          resultDiv.addEventListener('click', () => fillFields(item));
+          searchResults.appendChild(resultDiv);
+        });
+        searchResults.style.display = 'block';
+      } else {
+        searchResults.style.display = 'none';
+      }
+    }
+
+    function fillFields(data) {
+      document.getElementById('partName').value = data.partName || '';
+      document.getElementById('partNumber').value = data.partNumber || '';
+      document.getElementById('quantity').value = 'Any';
+      document.getElementById('cost').value = data.cost || '';
+      if (document.getElementById('StockStatus')) {
+        document.getElementById('StockStatus').value = data.stockStatus || 'N/A';
+      }
+      document.getElementById('searchResults').style.display = 'none';
+    }
+  </script>
+</body>
+</html>

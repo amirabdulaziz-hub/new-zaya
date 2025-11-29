@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Scan to Sell</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-center">
+  <div class="w-full max-w-md bg-white p-6 rounded-xl shadow-lg mt-12">
+    <h2 class="text-2xl font-bold mb-6 text-center">Scan Product QR Code to Sell</h2>
+    <div id="qr-reader" class="mb-4"></div>
+    <div id="msg" class="mb-2 text-center text-red-600 font-semibold"></div>
+    
+    <div id="product-info" class="mb-4 p-4 bg-blue-50 rounded-lg shadow hidden">
+      <h3 class="text-xl font-bold mb-2 text-blue-700" id="prodName"></h3>
+      <div class="mb-1"><span class="font-semibold">Part Number:</span> <span id="prodNumber"></span></div>
+      <div class="mb-1"><span class="font-semibold">Availability:</span> <span id="prodAvail"></span></div>
+      <div class="mb-1"><span class="font-semibold">Selling Price:</span> <span id="prodPrice"></span> Birr</div>
+      <div class="mb-1"><span class="font-semibold">Cost:</span> <span id="prodCost"></span> Birr</div>
+    </div>
+    
+    <form id="sellForm" class="space-y-4 hidden">
+      <div>
+        <label class="block font-semibold">Quantity to Sell</label>
+        <input type="number" id="sellQty" min="1" required class="w-full border rounded p-2">
+      </div>
+      <div>
+        <label class="block font-semibold">Payment Method</label>
+        <select id="paymentMethod" required class="w-full border rounded p-2">
+          <option value="" disabled selected>Select Payment</option>
+          <option value="Cash">💵 Cash</option>
+          <option value="Credit">💳 Credit</option>
+        </select>
+      </div>
+      <div id="creditFields" class="hidden">
+        <input type="text" id="customerName" placeholder="Customer Name" class="w-full border rounded p-2 mt-2" />
+        <input type="text" id="customerPhone" placeholder="Customer Phone" class="w-full border rounded p-2 mt-2" />
+      </div>
+      <div>
+        <label class="block font-semibold">Total Payment</label>
+        <input type="text" id="totalPayment" readonly class="w-full border rounded p-2 bg-gray-100" />
+      </div>
+      <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded">Sell</button>
+    </form>
+    <a href="stock.html" class="block text-center text-gray-500 mt-4 underline">Back to Sold Products</a>
+  </div>
+  <script>
+    let currentProduct = null;
+
+    // QR SCANNER
+    function onScanSuccess(decodedText, decodedResult) {
+      // Try JSON or just use as part number
+      let partNumber = decodedText;
+      try {
+        const obj = JSON.parse(decodedText);
+        partNumber = obj.partNumber || decodedText;
+      } catch (e) {}
+      checkProduct(partNumber);
+    }
+    function onScanFailure(error) {}
+    new Html5Qrcode("qr-reader").start(
+      { facingMode: "environment" }, 
+      { fps: 10, qrbox: 250 },
+      onScanSuccess, onScanFailure
+    );
+
+    function checkProduct(partNumber) {
+      const shelves = JSON.parse(localStorage.getItem('shelves')) || [];
+      const product = shelves.find(p => p.partNumber === partNumber);
+      document.getElementById('msg').textContent = '';
+      if (!product) {
+        document.getElementById('product-info').classList.add('hidden');
+        document.getElementById('sellForm').classList.add('hidden');
+        document.getElementById('msg').textContent = "Product not registered. Please add it first.";
+        return;
+      }
+      // Show prod info
+      currentProduct = product;
+      document.getElementById('prodName').textContent = product.partName;
+      document.getElementById('prodNumber').textContent = product.partNumber;
+      document.getElementById('prodAvail').textContent = product.availability;
+      document.getElementById('prodPrice').textContent = product.sellingPrice;
+      document.getElementById('prodCost').textContent = product.cost;
+      document.getElementById('product-info').classList.remove('hidden');
+      document.getElementById('sellForm').classList.remove('hidden');
+      document.getElementById('sellQty').max = product.availability;
+      document.getElementById('sellQty').value = 1;
+      document.getElementById('paymentMethod').value = "";
+      document.getElementById('totalPayment').value = product.sellingPrice;
+      document.getElementById('creditFields').classList.add('hidden');
+    }
+
+    // SELL FORM EVENTS
+    document.getElementById('sellQty').addEventListener('input', updateTotal);
+    document.getElementById('paymentMethod').addEventListener('change', function() {
+      if (this.value === 'Credit') {
+        document.getElementById('creditFields').classList.remove('hidden');
+        document.getElementById('customerName').required = true;
+        document.getElementById('customerPhone').required = true;
+      } else {
+        document.getElementById('creditFields').classList.add('hidden');
+        document.getElementById('customerName').required = false;
+        document.getElementById('customerPhone').required = false;
+      }
+    });
+
+    function updateTotal() {
+      if (!currentProduct) return;
+      let qty = parseInt(document.getElementById('sellQty').value) || 1;
+      qty = Math.max(1, Math.min(qty, currentProduct.availability));
+      document.getElementById('sellQty').value = qty;
+      document.getElementById('totalPayment').value = (qty * currentProduct.sellingPrice).toFixed(2);
+    }
+
+    document.getElementById('sellForm').onsubmit = function(e) {
+      e.preventDefault();
+      if (!currentProduct) return;
+      const shelves = JSON.parse(localStorage.getItem('shelves')) || [];
+      const idx = shelves.findIndex(p => p.partNumber === currentProduct.partNumber);
+      const qtyToSell = parseInt(document.getElementById('sellQty').value);
+      if (qtyToSell > currentProduct.availability) {
+        alert("Not enough stock.");
+        return;
+      }
+      const paymentMethod = document.getElementById('paymentMethod').value;
+      if (paymentMethod === "Credit") {
+        if (!document.getElementById('customerName').value || !document.getElementById('customerPhone').value) {
+          alert("Customer Name & Phone required for Credit.");
+          return;
+        }
+      }
+      // Update shelves
+      shelves[idx].availability -= qtyToSell;
+      localStorage.setItem('shelves', JSON.stringify(shelves));
+      // Add to history
+      const stockHistory = JSON.parse(localStorage.getItem('stockHistory')) || [];
+      const profit = (currentProduct.sellingPrice - currentProduct.cost) * qtyToSell;
+      stockHistory.push({
+        partName: currentProduct.partName,
+        partNumber: currentProduct.partNumber,
+        quantity: qtyToSell,
+        price: currentProduct.sellingPrice,
+        cost: currentProduct.cost,
+        profit: profit,
+        stockStatus: currentProduct.stockStatus,
+        paymentMethod: paymentMethod,
+        datetime: new Date().toISOString()
+      });
+      localStorage.setItem('stockHistory', JSON.stringify(stockHistory));
+      // Add to credit history if needed
+      if (paymentMethod === "Credit") {
+        const creditHistory = JSON.parse(localStorage.getItem('creditHistory')) || [];
+        creditHistory.push({
+          partName: currentProduct.partName,
+          partNumber: currentProduct.partNumber,
+          quantity: qtyToSell,
+          totalPayment: qtyToSell * currentProduct.sellingPrice,
+          customer: document.getElementById('customerName').value,
+          phoneNumber: document.getElementById('customerPhone').value,
+          paidAmount: 0,
+          creditLeft: qtyToSell * currentProduct.sellingPrice,
+          datetime: new Date().toISOString()
+        });
+        localStorage.setItem('creditHistory', JSON.stringify(creditHistory));
+      }
+      // Confirmation and reset
+      alert('Product sold successfully!');
+      // Reset for next scan
+      document.getElementById('sellForm').reset();
+      document.getElementById('product-info').classList.add('hidden');
+      document.getElementById('sellForm').classList.add('hidden');
+      document.getElementById('msg').textContent = '';
+      currentProduct = null;
+    };
+  </script>
+</body>
+</html>

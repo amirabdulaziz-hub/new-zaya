@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Add Product by Scan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-center">
+  <div class="w-full max-w-md bg-white p-6 rounded-xl shadow-lg mt-12">
+    <h2 class="text-2xl font-bold mb-6 text-center">Scan to Add or Update Product</h2>
+    <div id="qr-reader" class="mb-4"></div>
+    <div id="qr-result" class="mb-4 text-center text-blue-700 font-semibold"></div>
+    <form id="productForm" class="space-y-4 hidden">
+      <input type="text" id="partName" name="partName" placeholder="Part Name" required class="w-full border rounded p-2">
+      <input type="text" id="partNumber" name="partNumber" placeholder="Part Number" required class="w-full border rounded p-2">
+      <input type="number" id="cost" name="cost" placeholder="Cost" required class="w-full border rounded p-2">
+      <input type="number" id="sellingPrice" name="sellingPrice" placeholder="Selling Price" required class="w-full border rounded p-2">
+      <input type="number" id="availability" name="availability" placeholder="Availability" required class="w-full border rounded p-2">
+      <input type="text" id="stockStatus" name="stockStatus" placeholder="Stock Status" class="w-full border rounded p-2">
+      <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded">Save Product</button>
+    </form>
+    <div id="msg" class="text-center mt-4"></div>
+    <a href="shelf.html" class="block text-center text-gray-500 mt-6 underline">Back to Shelf</a>
+  </div>
+  <script>
+    let scannedData = null;
+    function onScanSuccess(decodedText, decodedResult) {
+      scannedData = decodedText;
+      document.getElementById('qr-result').textContent = `Scanned Data: ${decodedText}`;
+      // Try to parse as JSON; otherwise treat as partNumber
+      let data = {};
+      try { data = JSON.parse(decodedText); } catch { data = { partNumber: decodedText }; }
+      fillForm(data);
+      document.getElementById('productForm').classList.remove('hidden');
+    }
+    function onScanFailure(error) {}
+    new Html5Qrcode("qr-reader").start(
+      { facingMode: "environment" }, 
+      { fps: 10, qrbox: 250 },
+      onScanSuccess, onScanFailure
+    );
+
+    function fillForm(data) {
+      document.getElementById('partName').value = data.partName || '';
+      document.getElementById('partNumber').value = data.partNumber || '';
+      document.getElementById('cost').value = data.cost || '';
+      document.getElementById('sellingPrice').value = data.sellingPrice || '';
+      document.getElementById('availability').value = data.availability || 1;
+      document.getElementById('stockStatus').value = data.stockStatus || '';
+    }
+
+    document.getElementById('productForm').onsubmit = function(e) {
+      e.preventDefault();
+      const shelves = JSON.parse(localStorage.getItem('shelves')) || [];
+      const partNumber = document.getElementById('partNumber').value;
+      let existing = shelves.findIndex(item => item.partNumber === partNumber);
+      let newProduct = {
+        partName: document.getElementById('partName').value,
+        partNumber: partNumber,
+        cost: parseFloat(document.getElementById('cost').value),
+        sellingPrice: parseFloat(document.getElementById('sellingPrice').value),
+        availability: parseInt(document.getElementById('availability').value),
+        stockStatus: document.getElementById('stockStatus').value,
+        registeredByScan: true
+      };
+      if (existing !== -1) {
+        shelves[existing] = { ...shelves[existing], ...newProduct };
+        document.getElementById('msg').textContent = "Product updated!";
+      } else {
+        shelves.push(newProduct);
+        document.getElementById('msg').textContent = "Product added!";
+      }
+      localStorage.setItem('shelves', JSON.stringify(shelves));
+      this.reset();
+      this.classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
